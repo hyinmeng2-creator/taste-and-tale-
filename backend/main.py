@@ -10,11 +10,12 @@ import io
 import json
 import os
 import pathlib
+import re
 import secrets
 import sqlite3
 import urllib.request
 from string import Template
-from typing import Optional
+from typing import Optional, List
 
 import qrcode
 from PIL import Image
@@ -28,6 +29,24 @@ import db
 import llm
 
 CC_T2S = OpenCC("t2s")
+
+
+def base_url(request: Request) -> str:
+    """Resolve the public base URL the QR codes should point at.
+
+    Hosting dashboards are easy to paste into, so the configured value is
+    sanitised first: anything that is not a clean http(s) URL is ignored.
+    Railway exposes RAILWAY_PUBLIC_DOMAIN, which is preferred over a malformed
+    override, and the request host is the last fallback.
+    """
+    raw = os.environ.get("PUBLIC_BASE_URL", "") or ""
+    m = re.search(r"https?://[^\s`'\"<>()\[\]]+", raw)
+    if m:
+        return m.group(0).rstrip("/,;")
+    dom = (os.environ.get("RAILWAY_PUBLIC_DOMAIN", "") or "").strip().strip("`'\"")
+    if dom:
+        return "https://" + dom.rstrip("/")
+    return str(request.base_url).rstrip("/")
 
 
 def norm_cn(s: str) -> str:
@@ -212,7 +231,7 @@ def dish_qr(dish_id: int, request: Request):
     con.close()
     if not row:
         raise HTTPException(404, "Dish not found.")
-    base = os.environ.get("PUBLIC_BASE_URL") or str(request.base_url).rstrip("/")
+    base = base_url(request)
     img = qrcode.make(f"{base}/d/{row['menu_id']}/{dish_id}")
     buf = io.BytesIO()
     img.save(buf, format="PNG")
@@ -251,6 +270,11 @@ body{margin:0;background:#E7E1D3;font-family:"Helvetica Neue",Arial,"PingFang SC
 .ft{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;border-top:1px solid rgba(0,0,0,.15);font-size:11px;opacity:.7}
 .ft a{color:var(--accent);text-decoration:none}
 .price{font-size:16px;font-weight:700}
+.price .plab{display:block;font-size:10px;letter-spacing:.1em;color:var(--ink);opacity:.62;font-weight:400;margin-top:2px}
+.price .spec{display:block;font-size:11px;color:var(--ink);opacity:.66;font-weight:400;margin-top:1px}
+.qrmini{display:inline-flex;align-items:center;gap:6px;font-size:10px;opacity:.8}
+.qrmini img{width:46px;height:46px;background:#fff;padding:2px;border:.5px solid rgba(0,0,0,.2)}
+@media print{body{background:#fff}.card{box-shadow:none;border:none;margin:0 auto;max-width:100%}}
 """
 
 
@@ -268,6 +292,15 @@ def dish_card(menu_id: int, dish_id: int, request: Request):
                 .replace("%(accent)s", style["accent"]))
     photo_block = thumb_block(dish, style["accent"], size_cls="photo")
     badge = tag_badge(dish["tag"] or "")
+    card_lab = f'<span class="plab">{esc(dish["price_label"])}</span>' if dish["price_label"] else ""
+    try:
+        _sp = json.loads(dish["specs"] or "[]")
+    except Exception:
+        _sp = []
+    card_specs = "".join(
+        f'<span class="spec">{esc(x.get("name", ""))}{(" HK$%g" % x["price"]) if x.get("price") is not None else ""}</span>'
+        for x in _sp if isinstance(x, dict)
+    )
     db.log_event(None, menu_id, "dish_card_view", dish["name_zh"])
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -289,10 +322,11 @@ def dish_card(menu_id: int, dish_id: int, request: Request):
     <div class="sec"><p class="lbl">HOW TO EAT · 怎麼吃</p><p class="txt">{esc(dish['eat']) or '—'}</p></div>
     <div class="sec"><p class="lbl">THE NAME · 名字與來歷</p><p class="txt">{esc(dish['origin']) or '—'}</p></div>
     <div class="sec"><p class="lbl">ALLERGENS · 過敏成分</p>
-      {'<div class="alg"><b>Contains:</b> ' + esc(dish['allergens']) + '</div>' if dish['allergens'] else '<p class="txt">No declared allergens.</p>'}
+      {'<div class="alg"><b>Contains:</b> ' + esc(dish['allergens']).replace('|', ' · ') + '</div>' if dish['allergens'] else '<p class="txt">No declared allergens.</p>'}
     </div>
   </div>
-  <div class="ft"><span class="price">{'' if dish['price'] is None else 'HK$%g' % dish['price']}</span>
+  <div class="ft"><span class="price">{'' if dish['price'] is None else 'HK$%g' % dish['price']}{card_lab}{card_specs}</span>
+    <span class="qrmini"><img src="/api/dishes/{dish_id}/qr.png" alt="">扫码看这道菜</span>
     <span><a href="/m/{menu_id}">← {esc(menu['shop_name'] or menu['title'])} menu</a></span></div>
 </div></body></html>"""
 
@@ -420,6 +454,8 @@ class DishIn(BaseModel):
     name_zh: str
     name_en: Optional[str] = ""
     price: Optional[float] = None
+    price_label: Optional[str] = ""
+    specs: Optional[List[dict]] = []
     photo_url: Optional[str] = ""
     what: Optional[str] = ""
     eat: Optional[str] = ""
@@ -540,9 +576,10 @@ def add_dish(menu_id: int, payload: DishIn, user=Depends(require_user)):
     con = db.connect()
     pos = con.execute("SELECT COALESCE(MAX(position),0)+1 FROM dishes WHERE menu_id=?", (menu_id,)).fetchone()[0]
     cur = con.execute(
-        """INSERT INTO dishes (menu_id, name_zh, name_en, price, photo_url, what, eat, origin, allergens, spicy, tag, source, position)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-        (menu_id, payload.name_zh.strip(), payload.name_en, payload.price, payload.photo_url, payload.what,
+        """INSERT INTO dishes (menu_id, name_zh, name_en, price, price_label, specs, photo_url, what, eat, origin, allergens, spicy, tag, source, position)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (menu_id, payload.name_zh.strip(), payload.name_en, payload.price, (payload.price_label or "").strip(),
+         json.dumps(payload.specs or [], ensure_ascii=False), payload.photo_url, payload.what,
          payload.eat, payload.origin, payload.allergens, 1 if payload.spicy else 0,
          clean_tag(payload.tag), payload.source or "owner", pos),
     )
@@ -564,9 +601,10 @@ def update_dish(dish_id: int, payload: DishIn, user=Depends(require_user)):
         con.close()
         raise HTTPException(404, "Dish not found.")
     con.execute(
-        """UPDATE dishes SET name_zh=?, name_en=?, price=?, photo_url=?, what=?, eat=?, origin=?, allergens=?, spicy=?, tag=?, source=?
+        """UPDATE dishes SET name_zh=?, name_en=?, price=?, price_label=?, specs=?, photo_url=?, what=?, eat=?, origin=?, allergens=?, spicy=?, tag=?, source=?
            WHERE id=?""",
-        (payload.name_zh.strip(), payload.name_en, payload.price, payload.photo_url, payload.what,
+        (payload.name_zh.strip(), payload.name_en, payload.price, (payload.price_label or "").strip(),
+         json.dumps(payload.specs or [], ensure_ascii=False), payload.photo_url, payload.what,
          payload.eat, payload.origin, payload.allergens, 1 if payload.spicy else 0,
          clean_tag(payload.tag), payload.source or row["source"], dish_id),
     )
@@ -614,6 +652,20 @@ def corpus_search(q: str = Query("", min_length=0), limit: int = 8):
 def llm_configured() -> bool:
     return llm.available()
 
+
+@app.get("/api/corpus/list")
+def corpus_list(sort: str = Query("en"), offset: int = 0, limit: int = 40):
+    """Browse the whole corpus without typing: A-Z by English name, or grouped by Chinese order."""
+    con = db.connect()
+    total = con.execute("SELECT COUNT(*) FROM corpus").fetchone()[0]
+    order = "name_zh" if sort == "zh" else "name_en COLLATE NOCASE"
+    rows = con.execute(
+        f"""SELECT name_zh, name_en, tags, allergens, what, eat, origin, jyutping
+            FROM corpus ORDER BY {order}, name_en COLLATE NOCASE LIMIT ? OFFSET ?""",
+        (min(max(limit, 1), 100), max(offset, 0)),
+    ).fetchall()
+    con.close()
+    return {"total": total, "offset": offset, "items": db.rows_to_dicts(rows)}
 
 def similar_dishes(name: str, limit: int = 3):
     con = db.connect()
@@ -689,6 +741,10 @@ padding:6px 12px;font-size:12.5px;cursor:pointer}
 .section-title{font-size:13px;letter-spacing:.16em;color:var(--accent);font-weight:700;margin:22px 0 6px;
 display:flex;align-items:center;gap:10px}
 .section-title::after{content:"";flex:1;height:1px;background:var(--accent);opacity:.4}
+.price .plab{display:block;font-size:9.5px;letter-spacing:.1em;color:var(--ink);opacity:.62;font-weight:400;margin-top:2px}
+.price .spec{display:block;font-size:10px;color:var(--ink);opacity:.66;font-weight:400;margin-top:1px;white-space:nowrap}
+.onlynote{margin:0 0 10px;font-size:12px;line-height:1.7;border-left:3px solid var(--accent);padding:7px 10px;background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.onlynote a{color:var(--accent);text-decoration:none;font-weight:700}
 .dish{padding:16px 0 14px;border-bottom:1px solid color-mix(in srgb, var(--ink) 16%, transparent);cursor:pointer}
 .dish.featured{border-left:3px solid var(--accent);padding-left:12px;margin-left:-12px}
 .dishlink{display:flex;gap:12px;align-items:flex-start;text-decoration:none;color:inherit}
@@ -761,13 +817,14 @@ def _g(d: dict, key: str) -> str:
 
 def placeholder_svg(dish: dict, accent: str) -> str:
     """Neutral line-drawn placeholder when the shop has not uploaded a dish photo."""
-    letter = esc((_g(dish, "name_zh") or "?")[0])
     return (
         '<svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">'
-        f'<circle cx="32" cy="32" r="27" fill="none" stroke="{accent}" stroke-width="2" opacity=".5"/>'
-        f'<circle cx="32" cy="32" r="18" fill="none" stroke="{accent}" stroke-width="1.5" opacity=".35"/>'
-        f'<text x="32" y="38" text-anchor="middle" font-size="20" fill="{accent}" '
-        f'font-family="PingFang SC, sans-serif" opacity=".8">{letter}</text></svg>'
+        f'<g fill="none" stroke="{accent}" stroke-linecap="round" opacity=".55">'
+        '<path d="M13 30h38c0 11-8.5 19-19 19S13 41 13 30z" stroke-width="1.8"/>'
+        '<path d="M25 50h14" stroke-width="1.8"/>'
+        '<path d="M26 22c2-3 2-5 0-8" stroke-width="1.4" opacity=".7"/>'
+        '<path d="M38 22c2-3 2-5 0-8" stroke-width="1.4" opacity=".7"/>'
+        '</g></svg>'
     )
 
 
@@ -858,7 +915,7 @@ def scan_page(menu_id: int):
 
 
 @app.get("/m/{menu_id}", response_class=HTMLResponse)
-def guest_page(menu_id: int, request: Request):
+def guest_page(menu_id: int, request: Request, only: str = Query("")):
     con = db.connect()
     menu = con.execute("SELECT * FROM menus WHERE id = ?", (menu_id,)).fetchone()
     dishes = con.execute("SELECT * FROM dishes WHERE menu_id = ? ORDER BY position, id", (menu_id,)).fetchall()
@@ -875,6 +932,16 @@ def guest_page(menu_id: int, request: Request):
         has_major = any(k in alerg for k in ("peanut", "prawn", "shrimp", "sesame", "fish", "shellfish", "dairy", "egg", "nuts"))
         thumb = thumb_block(d, accent)
         badge = tag_badge(d["tag"] or "")
+        lab = f'<span class="plab">{esc(d["price_label"])}</span>' if d["price_label"] else ""
+        sp = []
+        try:
+            sp = json.loads(d["specs"] or "[]")
+        except Exception:
+            sp = []
+        specs = "".join(
+            f'<span class="spec">{esc(x.get("name", ""))}{(" HK$%g" % x["price"]) if x.get("price") is not None else ""}</span>'
+            for x in sp if isinstance(x, dict)
+        )
         return f"""
         <div class="dish{' featured' if featured else ''}" data-spicy="{d['spicy']}" data-allerg="{1 if has_major else 0}" data-tag="{esc(d['tag'] or '')}" data-name="{esc(d['name_zh'])}">
           <div class="dishlink">
@@ -885,14 +952,14 @@ def guest_page(menu_id: int, request: Request):
                   <div class="cn">{badge}{esc(d['name_zh'])}</div>
                   <div class="en">{esc(d['name_en'])}</div>
                 </div>
-                <div class="price">{'' if d['price'] is None else 'HK$%s' % (('%g' % d['price']))}</div>
+                <div class="price">{'' if d['price'] is None else 'HK$%s' % (('%g' % d['price']))}{lab}{specs}</div>
               </div>
               <div class="detail">
                 {('<p><b>What it is.</b> %s</p>' % esc(d['what'])) if d['what'] else ''}
                 {('<p><b>How to eat it.</b> %s</p>' % esc(d['eat'])) if d['eat'] else ''}
                 {('<p><b>The name.</b> %s</p>' % esc(d['origin'])) if d['origin'] else ''}
                 <p>{'<span class="tag">spicy</span>' if d['spicy'] else ''}
-                {('<span class="alg">Allergens: %s</span>' % esc(d['allergens'])) if d['allergens'] else ''}</p>
+                {('<span class="alg">Allergens: %s</span>' % esc(d['allergens']).replace('|', ' · ')) if d['allergens'] else ''}</p>
               </div>
             </div>
           </div>
@@ -900,6 +967,9 @@ def guest_page(menu_id: int, request: Request):
         </div>"""
 
     ordered = sorted(dishes, key=lambda d: (TAG_RANK.get(d["tag"] or "", 4), d["position"] or 0, d["id"]))
+    only = (only or "").strip().lower()
+    if only == "signature":
+        ordered = [d for d in ordered if d["tag"] in ("signature", "recommended")]
     featured = [d for d in ordered if d["tag"] in ("signature", "recommended")]
     rest = [d for d in ordered if d not in featured]
 
@@ -913,11 +983,16 @@ def guest_page(menu_id: int, request: Request):
 
     featured_html = ""
     if featured:
-        featured_html = ('<div class="section-title">招牌推荐 · SIGNATURE &amp; RECOMMENDED</div><div class="dishlist">'
+        ttl = "招牌推荐 · SIGNATURE &amp; RECOMMENDED" if only != "signature" else "招牌推荐 · SIGNATURE ONLY"
+        featured_html = (f'<div class="section-title">{ttl}</div><div class="dishlist">'
                          + "".join(card(d, True) for d in featured) + "</div>")
     rest_html = ("<div class='dishlist'>" + "".join(card(d, False) for d in rest) + "</div>") if rest else ""
 
-    db.log_event(None, menu_id, "guest_view")
+    only_note = ""
+    if only == "signature":
+        only_note = (f'<p class="onlynote">正顯示招牌推薦 · Showing signature dishes only · '
+                     f'<a href="/m/{menu_id}">看整本 FULL MENU →</a></p>')
+    db.log_event(None, menu_id, "guest_view", ("only:" + only) if only else None)
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(menu['shop_name'] or menu['title'])} — Taste &amp; Tale</title>
@@ -926,6 +1001,7 @@ def guest_page(menu_id: int, request: Request):
   <h1 class="shop">{esc(menu['shop_name'] or menu['title'])}</h1>
   <p class="meta">{esc(style['shop'])}<br>{esc(menu['address'])}<br>{esc(menu['phone'])}</p>
   <div class="rule"></div>
+  {only_note}
   <p class="hint">{esc(style['cap'])} · Tap a dish to read what it is, how to eat it, and where the name comes from. You can also <a href="/scan/{menu_id}" style="color:inherit;text-decoration:underline">scan a dish photo</a>.</p>
   <div class="filters">
     {''.join(chips)}
@@ -950,8 +1026,24 @@ def guest_event(payload: dict):
 
 @app.get("/api/menus/{menu_id}/qr.png")
 def qr_png(menu_id: int, request: Request, user=Depends(require_user)):
-    base = os.environ.get("PUBLIC_BASE_URL") or str(request.base_url).rstrip("/")
+    base = base_url(request)
     url = f"{base}/m/{menu_id}"
+    img = qrcode.make(url)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+    return StreamingResponse(buf, media_type="image/png")
+
+
+@app.get("/api/menus/{menu_id}/section_qr.png")
+def section_qr(menu_id: int, request: Request, only: str = Query("signature"), user=Depends(require_user)):
+    con = db.connect()
+    row = con.execute("SELECT id FROM menus WHERE id = ? AND user_id = ?", (menu_id, user["id"])).fetchone()
+    con.close()
+    if not row:
+        raise HTTPException(404, "Menu not found.")
+    base = base_url(request)
+    url = f"{base}/m/{menu_id}" + ("?only=signature" if only == "signature" else "")
     img = qrcode.make(url)
     buf = io.BytesIO()
     img.save(buf, format="PNG")
@@ -961,7 +1053,7 @@ def qr_png(menu_id: int, request: Request, user=Depends(require_user)):
 
 @app.get("/api/public_base")
 def public_base(request: Request):
-    return {"base": os.environ.get("PUBLIC_BASE_URL") or str(request.base_url).rstrip("/")}
+    return {"base": base_url(request)}
 
 
 # ---------------------------------------------------------------- logging export
@@ -990,3 +1082,4 @@ def stats():
 @app.get("/")
 def index():
     return FileResponse(FRONTEND)
+#（注：内容由AI生成）
