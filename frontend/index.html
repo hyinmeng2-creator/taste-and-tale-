@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste &amp; Tale · 餐牌工作台</title>
+<style>
+:root{
+  --paper:#F6F1E6; --ink:#14110F; --brick:#B0261C; --bronze:#C08A2E;
+  --line:rgba(20,17,15,.14); --soft:rgba(20,17,15,.55); --panel:#FFFCF5;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Helvetica Neue",Arial,"PingFang SC","Songti SC",serif;background:var(--paper);color:var(--ink)}
+button{font:inherit;cursor:pointer}
+input,textarea,select{font:inherit;color:inherit}
+a{color:var(--brick)}
+
+/* ---------- auth ---------- */
+.auth-wrap{min-height:100vh;display:grid;place-items:center;padding:24px}
+.auth{width:min(420px,100%);background:var(--panel);border:1px solid var(--line);padding:32px 30px;box-shadow:0 18px 50px rgba(20,17,15,.08)}
+.brand{font-size:26px;letter-spacing:.06em;font-weight:700;margin:0 0 4px}
+.brand small{display:block;font-size:12px;letter-spacing:.18em;color:var(--soft);font-weight:400;margin-top:6px}
+.auth h2{font-size:15px;font-weight:600;margin:26px 0 14px;color:var(--soft)}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;color:var(--soft);margin-bottom:5px}
+.field input{width:100%;padding:10px 12px;border:1px solid var(--line);background:#fff;border-radius:4px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 16px;border:1px solid var(--ink);
+  background:var(--ink);color:var(--paper);border-radius:4px;font-size:13.5px}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn.small{padding:6px 10px;font-size:12px}
+.btn.danger{background:transparent;color:var(--brick);border-color:var(--brick)}
+.btn.block{width:100%;margin-top:8px}
+.msg{font-size:12.5px;color:var(--brick);min-height:18px;margin-top:8px}
+.tabs{display:flex;gap:6px;margin-bottom:18px}
+.tab{flex:1;padding:8px;border:1px solid var(--line);background:transparent;font-size:13px}
+.tab.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+
+/* ---------- app ---------- */
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 22px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:10}
+.top .who{font-size:13px;color:var(--soft)}
+.workspace{display:grid;grid-template-columns:246px minmax(360px,1fr) minmax(360px,0.95fr);gap:0;min-height:calc(100vh - 58px)}
+.side{border-right:1px solid var(--line);padding:18px;background:var(--panel)}
+.side h3{font-size:12px;letter-spacing:.14em;color:var(--soft);font-weight:600;margin:0 0 12px}
+.menu-item{padding:10px 10px;border:1px solid transparent;border-radius:4px;margin-bottom:6px;cursor:pointer}
+.menu-item:hover{background:rgba(20,17,15,.04)}
+.menu-item.on{border-color:var(--ink);background:#fff}
+.menu-item .t{font-size:13.5px;font-weight:600}
+.menu-item .s{font-size:11.5px;color:var(--soft);margin-top:2px}
+.editor{padding:20px 20px 60px;overflow:auto;max-height:calc(100vh - 58px)}
+.preview{border-left:1px solid var(--line);background:#EDE7DA;padding:16px;overflow:auto;max-height:calc(100vh - 58px)}
+.block{background:var(--panel);border:1px solid var(--line);padding:14px 16px;margin-bottom:14px}
+.block h4{margin:0 0 10px;font-size:12px;letter-spacing:.12em;color:var(--soft);font-weight:600}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 96px;gap:10px}
+.mini label{display:block;font-size:11.5px;color:var(--soft);margin-bottom:4px}
+.mini input,.mini textarea,.mini select{width:100%;padding:8px 9px;border:1px solid var(--line);border-radius:4px;background:#fff;font-size:13px}
+.mini textarea{resize:vertical;min-height:44px;line-height:1.5}
+.styles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.style-card{padding:8px;border:1px solid var(--line);border-radius:4px;text-align:left;background:#fff;font-size:11.5px;line-height:1.35}
+.style-card .sw{height:26px;border-radius:3px;margin-bottom:6px}
+.style-card.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.style-card.locked{opacity:.85}
+.style-card .lock{margin-top:5px;font-size:10px;letter-spacing:.03em;color:#9C6B30;border:1px dashed #9C6B30;border-radius:3px;padding:2px 4px;text-align:center}
+.pv-premium{background:#FBF3E4;border:1px dashed #9C6B30;color:#6b4f16;font-size:11.5px;padding:7px 10px;border-radius:4px;margin-bottom:10px;line-height:1.4}
+.dish-card{border:1px solid var(--line);background:#fff;padding:12px;margin-bottom:12px;border-radius:4px}
+.dish-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}
+.dish-head .name{font-size:13px;font-weight:600;color:var(--soft)}
+.warn{background:#FBF3E4;border-left:3px solid var(--bronze);padding:8px 10px;font-size:11.5px;line-height:1.5;margin-top:8px;color:#6b4f16}
+.badge{font-size:10.5px;padding:1px 6px;border-radius:3px;border:1px solid var(--line);color:var(--soft)}
+.badge.corpus{border-color:var(--bronze);color:#8a6316}
+.badge.llm{border-color:var(--brick);color:var(--brick)}
+.lib{border:1px solid var(--line);background:#fff;padding:10px;margin-bottom:12px}
+.lib input{width:100%;padding:8px;border:1px solid var(--line);border-radius:4px;font-size:13px}
+.lib-results{max-height:190px;overflow:auto;margin-top:8px}
+.lib-item{padding:6px;border-bottom:1px dashed var(--line);font-size:12.5px;cursor:pointer}
+.lib-item:hover{background:rgba(176,38,28,.06)}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.hint{font-size:11.5px;color:var(--soft);line-height:1.6}
+
+/* ---------- paper preview ---------- */
+.sheet{width:100%;max-width:420px;margin:0 auto;background:var(--p-paper);color:var(--p-ink);
+  padding:26px 22px;box-shadow:0 12px 30px rgba(0,0,0,.16);min-height:560px}
+.sheet h1{font-family:"Songti SC","Times New Roman",serif;font-size:23px;margin:0;letter-spacing:.02em}
+.sheet .addr{font-size:11px;opacity:.75;margin:5px 0 0;line-height:1.5}
+.sheet .hr{height:2px;background:var(--p-accent);margin:14px 0 6px;opacity:.9}
+.sheet .cap{font-size:10.5px;opacity:.65;margin:0 0 12px}
+.sheet table{width:100%;border-collapse:collapse}
+.sheet td{padding:7px 0;vertical-align:top;border-bottom:1px solid rgba(0,0,0,.1)}
+.sheet .d-cn{font-size:13.5px;font-weight:700}
+.sheet .d-en{font-size:11px;opacity:.8;margin-top:1px}
+.sheet .d-p{font-size:12px;text-align:right;white-space:nowrap;font-weight:700;padding-left:8px}
+.sheet .rowqr{width:26px;height:26px;display:block;margin-top:4px;background:#fff;padding:1px;border:1px solid rgba(0,0,0,.15)}
+.dish-photo{width:46px;height:46px;border-radius:5px;background:#eee center/cover no-repeat;border:1px solid var(--line);flex:0 0 46px}
+.dish-idline{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.sheet .tagline{font-size:10px;opacity:.7;margin-top:24px;text-align:center}
+.qrbox{margin-top:16px;text-align:center}
+.qrbox img{width:132px;height:132px;background:#fff;padding:6px;border:1px solid rgba(0,0,0,.15)}
+.qrbox p{font-size:10.5px;color:var(--ink);opacity:.7;margin:6px 0 0}
+.pv-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-size:11.5px;color:var(--soft)}
+.srclink{font-size:11px;color:var(--soft)}
+
+@media print{
+  body{background:#fff}
+  .top,.side,.editor,.pv-bar,.qrbox{display:none !important}
+  .workspace{display:block}
+  .preview{border:0;background:#fff;padding:0;max-height:none;overflow:visible}
+  .sheet{box-shadow:none;max-width:none;width:100%;min-height:auto;padding:0 6mm}
+  @page{size:A4;margin:10mm}
+  .sheet .tagline{margin-top:14px}
+  .sheet .rowqr{width:15mm;height:15mm}
+}
+</style>
+</head>
+<body>
+
+<div id="authView" class="auth-wrap">
+  <div class="auth">
+    <div class="brand">Taste &amp; Tale<small>MENU STUDIO FOR SMALL SHOPS</small></div>
+    <div class="tabs">
+      <button class="tab on" data-mode="login">登入 Sign in</button>
+      <button class="tab" data-mode="register">注册 Register</button>
+    </div>
+    <div class="field"><label>店铺名称 Shop name</label><input id="shopName" placeholder="例如：祥兴烧味"></div>
+    <div class="field"><label>密码 Password</label><input id="password" type="password" placeholder="至少 4 位"></div>
+    <button class="btn block" id="authBtn">登入</button>
+    <div class="msg" id="authMsg"></div>
+    <p class="hint" style="margin-top:14px">登入后你的餐牌会存在账号里，下次直接改原来那张，不用重做。</p>
+  </div>
+</div>
+
+<div id="appView" style="display:none">
+  <div class="top">
+    <div><strong style="letter-spacing:.04em">Taste &amp; Tale</strong>
+      <span class="who" style="margin-left:10px">工作台 · 登入身份：<span id="meName"></span></span></div>
+    <div style="display:flex;gap:8px">
+      <button class="btn small ghost" id="eventsBtn">下载操作日志</button>
+      <button class="btn small ghost" id="logoutBtn">登出</button>
+    </div>
+  </div>
+
+  <div class="workspace">
+    <aside class="side">
+      <h3>我的餐牌</h3>
+      <div id="menuList"></div>
+      <button class="btn small ghost block" id="newMenuBtn">＋ 新建一张餐牌</button>
+      <p class="hint" style="margin-top:16px">菜品库：<span id="corpusStat">—</span> 道菜<br>草稿来源会标注在菜品上。</p>
+      <p class="hint" id="llmHint" style="margin-top:10px"></p>
+    </aside>
+
+    <main class="editor" id="editorPane">
+      <div id="editorEmpty" class="block"><p class="hint">左边新建或选择一张餐牌开始。</p></div>
+      <div id="editorBody" style="display:none">
+        <div class="block">
+          <h4>店铺信息 · SHOP</h4>
+          <div class="grid2 mini">
+            <div><label>店名</label><input id="mShop" data-f="shop_name"></div>
+            <div><label>餐牌标题</label><input id="mTitle" data-f="title"></div>
+            <div><label>地址</label><input id="mAddr" data-f="address"></div>
+            <div><label>电话</label><input id="mPhone" data-f="phone"></div>
+          </div>
+        </div>
+
+        <div class="block">
+          <h4>样式 · STYLE（4 款免费 + 2 款 Premium）</h4>
+          <div class="styles" id="styleGrid"></div>
+          <p class="hint" style="margin-top:8px">样式只影响版式与配色，内容不用重填。</p>
+        </div>
+
+        <div class="block">
+          <h4>菜品 · DISHES</h4>
+          <div class="lib">
+            <input id="libQ" placeholder="从菜品库搜索：干炒牛河 / wonton / 菠萝油 …">
+            <div class="lib-results" id="libResults"></div>
+          </div>
+          <div id="dishList"></div>
+          <button class="btn small ghost block" id="addBlankBtn">＋ 加一道空白菜</button>
+        </div>
+      </div>
+    </main>
+
+    <section class="preview">
+      <div class="pv-bar">
+        <span>餐牌预览 · A4</span>
+        <span style="display:flex;gap:10px;align-items:center">
+          <label style="font-size:11.5px;color:var(--soft);display:flex;gap:5px;align-items:center">
+            <input type="checkbox" id="qrToggle" style="accent-color:#B0261C"> 每道菜二维码</label>
+          <button class="btn small ghost" id="guestBtn">客人端预览</button>
+          <button class="btn small" id="printBtn">打印 / 导出 PDF</button>
+        </span>
+      </div>
+      <div id="sheet" class="sheet"></div>
+      <div class="qrbox" id="qrBox" style="display:none">
+        <img id="qrImg" alt="QR code">
+        <p>扫码进入客人端 · <span id="publicLink" class="srclink"></span></p>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+const STYLES = {
+  cha:{label:"茶记  Cha Chaan Teng",paper:"#FFFDF6",ink:"#1B1B1B",accent:"#B3261E",cap:"TEA · NOODLES · ROAST"},
+  night:{label:"夜档  Night Stall",paper:"#171512",ink:"#F4E9D6",accent:"#E0A32E",cap:"OPEN TILL LATE · 夜宵"},
+  heritage:{label:"老字号  Heritage",paper:"#F3EBDC",ink:"#2A1E16",accent:"#7C2B1E",cap:"SINCE 1962 · 傳 家"},
+  bar:{label:"酒牌  Bar Menu",paper:"#101820",ink:"#E8E2D4",accent:"#8FB8A8",cap:"DRINKS & SMALL PLATES"},
+  artisan:{label:"精品  Artisan",paper:"#FBF6EE",ink:"#2B2118",accent:"#9C6B30",cap:"HANDCRAFTED · 手作滋味",premium:true},
+  minimal:{label:"极简  Minimal",paper:"#F4F4F1",ink:"#141414",accent:"#C8A45D",cap:"CLEAN · EVERYDAY",premium:true},
+};
+let state = {menus:[], menu:null, mode:"login", publicBase:"", showDishQR:false, previewStyle:null};
+const $ = s => document.querySelector(s);
+const el = (t,c,h)=>{const n=document.createElement(t); if(c)n.className=c; if(h!==undefined)n.innerHTML=h; return n;};
+
+async function api(path, opts={}){
+  const res = await fetch(path, {headers:{"Content-Type":"application/json"}, ...opts});
+  if(!res.ok){
+    let d={detail:"Request failed"}; try{d=await res.json()}catch(e){}
+    throw new Error(d.detail||"Request failed");
+  }
+  const ct = res.headers.get("content-type")||"";
+  return ct.includes("json") ? res.json() : res.text();
+}
+
+/* ---------------- auth ---------------- */
+document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{
+  document.querySelectorAll(".tab").forEach(x=>x.classList.remove("on"));
+  t.classList.add("on"); state.mode=t.dataset.mode;
+  $("#authBtn").textContent = state.mode==="login" ? "登入" : "注册并进入";
+});
+$("#authBtn").onclick = async ()=>{
+  const shop_name=$("#shopName").value.trim(), password=$("#password").value;
+  $("#authMsg").textContent="";
+  try{
+    await api("/api/"+state.mode,{method:"POST",body:JSON.stringify({shop_name,password})});
+    boot();
+  }catch(e){ $("#authMsg").textContent=e.message; }
+};
+$("#logoutBtn").onclick = async()=>{ await api("/api/logout",{method:"POST"}); location.reload(); };
+
+/* ---------------- boot ---------------- */
+async function boot(){
+  let me;
+  try{ me = await api("/api/me"); }catch(e){ $("#authView").style.display="grid"; $("#appView").style.display="none"; return; }
+  $("#authView").style.display="none"; $("#appView").style.display="block";
+  $("#meName").textContent = me.shop_name;
+  const s = await api("/api/stats"); $("#corpusStat").textContent = s.dishes;
+  state.publicBase = (await api("/api/public_base")).base;
+  try{ const ls=await api("/api/llm_status");
+    document.querySelector("#llmHint").textContent = ls.configured
+      ? `模型：${ls.provider} · ${ls.model}（库外新菜才会调用）`
+      : "模型未配置：AI 草稿只走菜品库，库外需手写。";
+  }catch(e){}
+  await loadMenus();
+}
+
+async function loadMenus(){
+  const r = await api("/api/menus"); state.menus = r.menus; renderMenuList();
+  if(state.menus.length && !state.menu) openMenu(state.menus[0].id);
+  if(!state.menus.length){ $("#editorEmpty").style.display="block"; $("#editorBody").style.display="none"; $("#qrBox").style.display="none"; }
+}
+function renderMenuList(){
+  const box=$("#menuList"); box.innerHTML="";
+  state.menus.forEach(m=>{
+    const n=el("div","menu-item"+(state.menu&&state.menu.id===m.id?" on":""),
+      `<div class="t">${escapeHtml(m.title)}</div><div class="s">${m.dish_count} 道菜 · ${STYLES[m.style]?STYLES[m.style].label.split(" ")[0]:m.style}</div>`);
+    n.onclick=()=>openMenu(m.id); box.appendChild(n);
+  });
+}
+$("#newMenuBtn").onclick = async()=>{
+  const title = prompt("这张餐牌叫什么？例如「午市餐牌」","午市餐牌"); if(!title) return;
+  const r = await api("/api/menus",{method:"POST",body:JSON.stringify({title,shop_name:$("#meName").textContent,style:"cha"})});
+  await loadMenus(); openMenu(r.id);
+};
+
+/* ---------------- menu ---------------- */
+async function openMenu(id){
+  state.menu = await api("/api/menus/"+id);
+  state.previewStyle=null;
+  $("#editorEmpty").style.display="none"; $("#editorBody").style.display="block";
+  $("#mShop").value=state.menu.shop_name||""; $("#mTitle").value=state.menu.title||"";
+  $("#mAddr").value=state.menu.address||""; $("#mPhone").value=state.menu.phone||"";
+  renderStyles(); renderDishes(); renderSheet(); renderQR();
+  renderMenuList();
+  api("/api/stats").then(s=>$("#corpusStat").textContent=s.dishes).catch(()=>{});
+}
+async function saveMenu(){
+  const body={title:$("#mTitle").value,shop_name:$("#mShop").value,address:$("#mAddr").value,phone:$("#mPhone").value,style:state.menu.style};
+  await api("/api/menus/"+state.menu.id,{method:"PATCH",body:JSON.stringify(body)});
+  Object.assign(state.menu, body); renderSheet();
+}
+["mShop","mTitle","mAddr","mPhone"].forEach(id=>{
+  let t; $("#"+id).oninput=()=>{ clearTimeout(t); t=setTimeout(saveMenu,700); };
+});
+
+function renderStyles(){
+  const box=$("#styleGrid"); box.innerHTML="";
+  Object.entries(STYLES).forEach(([k,v])=>{
+    const active = state.previewStyle ? state.previewStyle===k : state.menu.style===k;
+    const card=el("button","style-card"+(active?" on":"")+(v.premium?" locked":""),
+      `<div class="sw" style="background:linear-gradient(90deg,${v.paper} 60%,${v.accent} 60%)"></div>${v.label}`+
+      (v.premium?'<div class="lock">Premium · 联系报价</div>':''));
+    card.onclick=async()=>{
+      if(v.premium){ state.previewStyle=k; renderStyles(); renderSheet(); return; }
+      state.previewStyle=null; state.menu.style=k; renderStyles(); await saveMenu();
+    };
+    box.appendChild(card);
+  });
+}
+
+/* ---------------- dishes ---------------- */
+function lint(d){
+  const w=[]; const en=(d.name_en||"").toLowerCase();
+  [["intestine","英文直译「肠」容易被读成内脏，可用 rice roll + 一句解释"],
+   ["boat ","字面「船」丢了来历，补一句艇仔的由来"],
+   ["century","century egg 会被误读成「变质蛋」，建议 preserved egg"]].forEach(([k,m])=>{ if(en.includes(k)) w.push(m); });
+  [["what","缺「这是什么」"],["eat","缺「怎么吃」"],["origin","缺「名字由来」"]].forEach(([f,m])=>{ if(!(d[f]||"").trim()) w.push(m); });
+  return w;
+}
+function renderDishes(){
+  const box=$("#dishList"); box.innerHTML="";
+  state.menu.dishes.forEach(d=>{
+    const card=el("div","dish-card");
+    const badge = d.source==="corpus" ? '<span class="badge corpus">菜品库</span>' :
+                  d.source==="llm" ? '<span class="badge llm">AI 草稿 · 待定稿</span>' :
+                  '<span class="badge">店主自填</span>';
+    card.innerHTML=`
+      <div class="dish-head"><span class="name">${escapeHtml(d.name_zh||"未命名")}</span>
+        <span style="display:flex;gap:6px">${badge}
+        <button class="btn small ghost" data-act="photo">照片</button>
+        <button class="btn small ghost" data-act="draft">AI 草稿</button>
+        <button class="btn small danger" data-act="del">删除</button></span></div>
+      <div class="dish-idline">
+        <div class="dish-photo" style="${d.photo_url?`background-image:url(${d.photo_url})`:''}"></div>
+        <div class="hint">${d.photo_url?"已上传照片，扫码匹配用这张":"没有照片：可以在菜单上放二维码，或上传照片让客人拍图识别"}</div>
+        <input type="file" accept="image/*" data-act="photoFile" style="display:none">
+      </div>
+      <div class="grid3 mini">
+        <div><label>中文名</label><input data-f="name_zh" value="${attr(d.name_zh)}"></div>
+        <div><label>English name</label><input data-f="name_en" value="${attr(d.name_en)}"></div>
+        <div><label>价格</label><input data-f="price" type="number" step="0.5" value="${d.price??""}"></div>
+      </div>
+      <div class="mini" style="margin-top:8px"><label>这是什么 What it is</label><textarea data-f="what">${escapeHtml(d.what)}</textarea></div>
+      <div class="mini" style="margin-top:8px"><label>怎么吃 How to eat</label><textarea data-f="eat">${escapeHtml(d.eat)}</textarea></div>
+      <div class="mini" style="margin-top:8px"><label>名字由来 The name</label><textarea data-f="origin">${escapeHtml(d.origin)}</textarea></div>
+      <div class="grid2 mini" style="margin-top:8px">
+        <div><label>过敏原 Allergens</label><input data-f="allergens" value="${attr(d.allergens)}"></div>
+        <div><label>辣 Spicy</label><select data-f="spicy"><option value="0">不辣</option><option value="1">辣</option></select></div>
+      </div>
+      <div class="warn" style="display:${lint(d).length?"block":"none"}">${lint(d).map(x=>"· "+x).join("<br>")}</div>`;
+    card.querySelector('[data-f="spicy"]').value = d.spicy?"1":"0";
+    card.querySelectorAll("[data-f]").forEach(inp=>{
+      let timer;
+      inp.addEventListener("input",()=>{ clearTimeout(timer); timer=setTimeout(()=>saveDish(d.id,card),600); });
+      inp.addEventListener("change",()=>saveDish(d.id,card));
+    });
+    const pf=card.querySelector('[data-act="photoFile"]');
+    card.querySelector('[data-act="photo"]').onclick=()=>pf.click();
+    pf.onchange=()=>{ if(pf.files[0]) uploadPhoto(d,pf.files[0]); };
+    card.querySelector('[data-act="draft"]').onclick=()=>draftDish(d,card);
+    card.querySelector('[data-act="del"]').onclick=async()=>{
+      if(!confirm("删除这道菜？")) return;
+      await api("/api/dishes/"+d.id,{method:"DELETE"}); await openMenu(state.menu.id);
+    };
+    box.appendChild(card);
+  });
+}
+function collect(card){
+  const val=f=>{const n=card.querySelector(`[data-f="${f}"]`); return n?n.value:"";};
+  return {name_zh:val("name_zh"),name_en:val("name_en"),price:val("price")===""?null:parseFloat(val("price")),
+    what:val("what"),eat:val("eat"),origin:val("origin"),allergens:val("allergens"),spicy:val("spicy")==="1",source:undefined};
+}
+async function saveDish(id,card){
+  const body=collect(card); const d=state.menu.dishes.find(x=>x.id===id);
+  body.source=d.source;
+  try{
+    await api("/api/dishes/"+id,{method:"PATCH",body:JSON.stringify(body)});
+    Object.assign(d,body); renderSheet();
+  }catch(e){ console.warn(e); }
+}
+async function uploadPhoto(d,file){
+  const img=new Image(); const url=URL.createObjectURL(file);
+  await new Promise(r=>{img.onload=r; img.src=url;});
+  const max=900; const scale=Math.min(1,max/Math.max(img.width,img.height));
+  const cv=document.createElement('canvas'); cv.width=img.width*scale; cv.height=img.height*scale;
+  cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+  const data=cv.toDataURL('image/jpeg',0.85);
+  await api(`/api/dishes/${d.id}/photo`,{method:"POST",body:JSON.stringify({image:data})});
+  await openMenu(state.menu.id);
+}
+async function draftDish(d,card){
+  const name=card.querySelector('[data-f="name_zh"]').value.trim();
+  if(!name) return alert("先填中文菜名");
+  const btn=card.querySelector('[data-act="draft"]'); btn.textContent="生成中…";
+  try{
+    const r=await api("/api/draft",{method:"POST",body:JSON.stringify({name_zh:name})});
+    if(r.source==="none"){ alert("库里还没有这道菜：" + (r.suggestions&&r.suggestions.length? "相近的有 "+r.suggestions.join("、"):"请手动填写")); return; }
+    const f=r.fields||r;
+    card.querySelector('[data-f="name_en"]').value=f.name_en||"";
+    card.querySelector('[data-f="what"]').value=f.what||"";
+    card.querySelector('[data-f="eat"]').value=f.eat||"";
+    card.querySelector('[data-f="origin"]').value=f.origin||"";
+    card.querySelector('[data-f="allergens"]').value=f.allergens||"";
+    Object.assign(d,collect(card),{source:r.source});
+    await saveDish(d.id,card);
+    renderDishes();
+  }catch(e){ alert(e.message); }
+  finally{ btn.textContent="AI 草稿"; }
+}
+$("#addBlankBtn").onclick=async()=>{
+  const name=prompt("菜名（中文）","新菜"); if(!name) return;
+  await api(`/api/menus/${state.menu.id}/dishes`,{method:"POST",body:JSON.stringify({name_zh:name})});
+  await openMenu(state.menu.id);
+};
+
+/* ---------------- library search ---------------- */
+let libTimer;
+$("#libQ").oninput=()=>{ clearTimeout(libTimer); libTimer=setTimeout(searchLib,400); };
+async function searchLib(){
+  const q=$("#libQ").value.trim();
+  if(!q){ $("#libResults").innerHTML=""; return; }
+  const r=await api("/api/corpus/search?q="+encodeURIComponent(q));
+  const box=$("#libResults"); box.innerHTML="";
+  r.results.forEach(c=>{
+    const n=el("div","lib-item",`<strong>${escapeHtml(c.name_zh)}</strong> · ${escapeHtml(c.name_en)}`);
+    n.onclick=()=>addFromCorpus(c); box.appendChild(n);
+  });
+  if(!r.results.length) box.innerHTML='<div class="hint" style="padding:6px">库里没有这道菜，先手动填写，之后补进库里。</div>';
+}
+async function addFromCorpus(c){
+  await api(`/api/menus/${state.menu.id}/dishes`,{method:"POST",body:JSON.stringify({
+    name_zh:c.name_zh,name_en:c.name_en,price:null,what:c.what,eat:c.eat,origin:c.origin,
+    allergens:c.allergens,spicy:(c.tags||"").includes("spicy"),source:"corpus"})});
+  $("#libQ").value=""; $("#libResults").innerHTML="";
+  await openMenu(state.menu.id);
+}
+
+/* ---------------- preview ---------------- */
+function renderSheet(){
+  const m=state.menu; if(!m) return;
+  const eff = state.previewStyle && STYLES[state.previewStyle] ? state.previewStyle : m.style;
+  const st=STYLES[eff]||STYLES.cha;
+  const premium = !!st.premium;
+  const rows=m.dishes.map(d=>`
+    <tr><td><div class="d-cn">${escapeHtml(d.name_zh)}</div><div class="d-en">${escapeHtml(d.name_en)}</div>
+        ${state.showDishQR?`<img class="rowqr" src="/api/dishes/${d.id}/qr.png" alt="">`:""}</td>
+    <td class="d-p">${d.price==null?"":"$"+d.price}</td></tr>`).join("");
+  const sheet=$("#sheet");
+  sheet.style.setProperty("--p-paper",st.paper); sheet.style.setProperty("--p-ink",st.ink); sheet.style.setProperty("--p-accent",st.accent);
+  sheet.innerHTML=`
+    ${premium?'<div class="pv-premium">Premium 模板预览 · 此样式不随免费餐牌保存，联系我们索取定制报价</div>':''}
+    <h1>${escapeHtml(m.shop_name||m.title)}</h1>
+    <p class="addr">${escapeHtml(m.address)}${m.phone?"<br>"+escapeHtml(m.phone):""}</p>
+    <div class="hr"></div><p class="cap">${st.cap}</p>
+    <table>${rows||'<tr><td class="hint">先从菜品库加两道菜试试。</td></tr>'}</table>
+    <p class="tagline">扫码看每道菜的来历 · SCAN FOR THE STORY</p>`;
+}
+function renderQR(){
+  const id=state.menu.id;
+  $("#qrBox").style.display="block";
+  $("#qrImg").src=`/api/menus/${id}/qr.png?t=${Date.now()}`;
+  $("#publicLink").textContent=`${state.publicBase}/m/${id}`;
+}
+$("#printBtn").onclick=()=>window.print();
+$("#qrToggle").onchange=(e)=>{ state.showDishQR=e.target.checked; renderSheet(); };
+$("#guestBtn").onclick=()=>window.open(`/m/${state.menu.id}`,"_blank");
+
+/* ---------------- misc ---------------- */
+$("#eventsBtn").onclick=()=>location.href="/api/events.csv";
+function escapeHtml(s){ return (s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function attr(s){ return escapeHtml(s).replace(/"/g,"&quot;"); }
+
+boot().catch(()=>{});
+</script>
+</body>
+</html>

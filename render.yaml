@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: taste-and-tale
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: cd backend && uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      # Set this to the public Render URL after first deploy, so QR codes point online:
+      # e.g. https://taste-and-tale.onrender.com
+      - key: PUBLIC_BASE_URL
+        sync: false
+      # Optional LLM provider key; leave unset to run corpus-only.
+      - key: TASTE_LLM_KEY
+        sync: false
