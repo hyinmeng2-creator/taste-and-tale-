@@ -1,6 +1,6 @@
 # Taste & Tale
 
-A bilingual menu studio for small Hong Kong shops: the owner uploads dishes once, picks one of four styles, exports an A4 PDF, and the printed menu carries a QR code that opens a guest page explaining each dish.
+A bilingual menu studio for small Hong Kong shops: the owner uploads dishes once, picks a shop-type template, tags signature / recommended / specialty / limited dishes, exports an A4 PDF, and the printed menu carries a QR code that opens a guest page explaining each dish.
 
 ## Run it (3 steps)
 
@@ -30,7 +30,7 @@ On a fresh start there is no preloaded account: choose any shop name and a passw
 
 ## Free vs Premium templates
 
-The free tier ships four self-serve styles (cha / night / heritage / bar). Two additional refined templates (`artisan`, `minimal`) appear in the style picker marked **Premium · 联系报价**; the owner can preview the look in the A4 sheet, but a premium template is never saved to the free menu — the backend strips any premium style on create/update and falls back to the saved free style. This version models a freemium custom-design service enquiry only; there is no online checkout, payment gateway, or order record in the current build, and integrating one is listed as future work.
+The free tier ships eight shop-type templates: `cha` 茶记, `roast` 烧腊档, `noodle` 面家, `breakfast` 晨光早餐, `dimsum` 茶楼, `snack` 小食街, `seafood` 海排, `heritage` 老字号. Three refined templates (`artisan`, `minimal`, `bar`) appear in the style picker marked **Premium · 联系报价**; the owner can preview the look in the A4 sheet, but a premium template is never saved to the free menu — the backend strips any premium style on create/update and falls back to the saved free style. Legacy ids from older builds (`night`) map onto the nearest current free template. This version models a freemium custom-design service enquiry only; there is no online checkout, payment gateway, or order record in the current build, and integrating one is listed as future work.
 
 ## Draft endpoint (LLM optional, cheap by default)
 
@@ -82,7 +82,7 @@ Every row marks whether it was checked by hand. In the report, the corpus is des
 
 | File | What it shows |
 | --- | --- |
-| `owner_workspace.png` | Owner workspace: menu list, shop fields, four free styles + two locked Premium cards, A4 preview |
+| `owner_workspace.png` | Owner workspace: menu list, shop fields, eight free shop-type templates + three locked Premium cards, A4 preview |
 | `premium_preview.png` | Artisan Premium template in preview with the locked-enquiry banner; not saved to the free menu |
 | `guest_mobile.png` | Guest menu page: bilingual dishes, what / how to eat / name / allergens, dietary filters |
 | `dish_id_card.png` | Single Dish ID card: photo, bilingual name, dish number, four fields, allergen callout |

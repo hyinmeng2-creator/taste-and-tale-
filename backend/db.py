@@ -47,7 +47,8 @@ CREATE TABLE IF NOT EXISTS dishes (
   source TEXT NOT NULL DEFAULT 'owner',
   position INTEGER NOT NULL DEFAULT 0,
   photo_path TEXT,
-  photo_hash TEXT
+  photo_hash TEXT,
+  tag TEXT
 );
 CREATE TABLE IF NOT EXISTS corpus (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -97,7 +98,7 @@ def init_db(force_corpus=False):
     con.executescript(SCHEMA)
     # migrate older databases
     cols = {r[1] for r in con.execute("PRAGMA table_info(dishes)")}
-    for extra in ("photo_path", "photo_hash"):
+    for extra in ("photo_path", "photo_hash", "tag"):
         if extra not in cols:
             con.execute(f"ALTER TABLE dishes ADD COLUMN {extra} TEXT")
     count = con.execute("SELECT COUNT(*) FROM corpus").fetchone()[0]

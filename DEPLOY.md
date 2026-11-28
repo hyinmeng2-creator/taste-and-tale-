@@ -71,6 +71,35 @@ You can do this either way.
   free trial limits apply) and a small persistence layer change.
 - The optional LLM draft needs `TASTE_LLM_KEY`; leave it unset to run corpus-only with zero cost.
 
+## Option A2 — Railway (no credit card; fallback when Render forces a card)
+
+Render may force an Add Card modal on some accounts/regions even on the Free plan. If that happens,
+use Railway instead: its Free plan and 30-day trial do **not** require a card. The trial grants $5 of
+credit for the first 30 days, then $1/month; the service sleeps after a few idle minutes and wakes on
+the next request. Enough for a class prototype tested before the deadline.
+
+The repo already ships `railway.json` with the Nixpacks builder and start command:
+
+```
+cd backend && uvicorn main:app --host 0.0.0.0 --port $PORT
+```
+
+Steps:
+1. Sign up at https://railway.com with **Login with GitHub**; no card is asked on the Free plan.
+2. **New Project → Deploy from GitHub repo**, authorize Railway and select `taste-and-tale-`.
+3. Railway detects Python from `requirements.txt`; `railway.json` supplies the start command and
+   `/health` check. If the dashboard still asks for a start command, paste:
+   `cd backend && uvicorn main:app --host 0.0.0.0 --port $PORT`
+4. Wait for the build/deploy to go green.
+5. Open the service → **Settings → Networking → Generate Domain** to get a public
+   `https://<name>.up.railway.app` URL.
+6. Add env var `PUBLIC_BASE_URL` = that URL (Variables tab), then redeploy so QR codes point online.
+7. Verify: `/health` returns `{"ok":true,...}`, the owner workspace opens, register a shop, add a
+   dish, pick a free style, open the guest menu and dish ID card.
+
+Same free-tier caveats as Render apply: idle sleep, ephemeral SQLite (re-seeded on restart), and the
+optional LLM draft needs `TASTE_LLM_KEY` (leave unset for corpus-only mode).
+
 ## Option B — Static client-side demo (no external account)
 
 If you cannot use an external host, the menu studio can be rebuilt as a browser-only SPA that saves

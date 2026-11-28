@@ -37,20 +37,89 @@ def norm_cn(s: str) -> str:
 ROOT = db.ROOT
 FRONTEND = ROOT / "frontend" / "index.html"
 
-STYLES = {
-    "cha": {"label": "茶记 Cha Chaan Teng", "paper": "#FFFDF6", "ink": "#1B1B1B", "accent": "#B3261E"},
-    "night": {"label": "夜档 Night Stall", "paper": "#171512", "ink": "#F4E9D6", "accent": "#E0A32E"},
-    "heritage": {"label": "老字号 Heritage", "paper": "#F3EBDC", "ink": "#2A1E16", "accent": "#7C2B1E"},
-    "bar": {"label": "酒牌 Bar Menu", "paper": "#101820", "ink": "#E8E2D4", "accent": "#8FB8A8"},
-    "artisan": {"label": "精品 Artisan", "paper": "#FBF6EE", "ink": "#2B2118", "accent": "#9C6B30", "premium": True},
-    "minimal": {"label": "极简 Minimal", "paper": "#F4F4F1", "ink": "#141414", "accent": "#C8A45D", "premium": True},
+# Dish recommendation tags shown on the guest menu.
+DISH_TAGS = {
+    "signature": ("招牌", "Signature"),
+    "recommended": ("推荐", "Chef's Recommendation"),
+    "specialty": ("特色", "Specialty"),
+    "limited": ("限定", "Limited"),
 }
+
+# Eight free templates, grouped by the kind of small shop they suit.
+# Each entry carries its own palette, typeface mood, layout skeleton and header caption.
+STYLES = {
+    "cha": {
+        "label": "茶记 Cha Chaan Teng", "shop": "茶餐厅 / 冰室",
+        "paper": "#FFFDF6", "ink": "#1B1B1B", "accent": "#B3261E",
+        "cap": "TEA · NOODLES · ROAST", "font": "sans", "layout": "ticket",
+    },
+    "roast": {
+        "label": "烧腊档 Roast Meat", "shop": "烧腊店",
+        "paper": "#F7EFE2", "ink": "#2A1612", "accent": "#8C2B1A",
+        "cap": "SIU MEI · RICE · NOODLES", "font": "bold", "layout": "ticket",
+    },
+    "noodle": {
+        "label": "面家 Noodle House", "shop": "粉面店",
+        "paper": "#F2F1EC", "ink": "#1E211D", "accent": "#9A7B2E",
+        "cap": "NOODLES · CONGEE · SOUP", "font": "hand", "layout": "bowl",
+    },
+    "breakfast": {
+        "label": "晨光早餐 Breakfast", "shop": "早餐 / 粥品店",
+        "paper": "#FDF6EA", "ink": "#3A2A1C", "accent": "#D08A3E",
+        "cap": "MORNING · CONGEE · TOAST", "font": "round", "layout": "morning",
+    },
+    "dimsum": {
+        "label": "茶楼 Dim Sum", "shop": "点心茶楼",
+        "paper": "#F1ECDD", "ink": "#24301F", "accent": "#5C7A4A",
+        "cap": "DIM SUM · TEA · YUM CHA", "font": "serif", "layout": "grid",
+    },
+    "snack": {
+        "label": "小食街 Snack Stall", "shop": "街头小食 / 夜宵",
+        "paper": "#171512", "ink": "#F4E9D6", "accent": "#E0A32E",
+        "cap": "OPEN TILL LATE · STREET FOOD", "font": "bold", "layout": "cards",
+    },
+    "seafood": {
+        "label": "海排 Seafood Dai Pai Dong", "shop": "海鲜排档",
+        "paper": "#122027", "ink": "#E9EFEA", "accent": "#6FA89A",
+        "cap": "SEAFOOD · DAI PAI DONG", "font": "bold", "layout": "seafood",
+    },
+    "heritage": {
+        "label": "老字号 Heritage", "shop": "家常小菜",
+        "paper": "#F3EBDC", "ink": "#2A1E16", "accent": "#7C2B1E",
+        "cap": "SINCE 1962 · 傳 家", "font": "serif", "layout": "classic",
+    },
+    # Premium, preview-only.
+    "artisan": {
+        "label": "精品 Artisan", "shop": "手作小店",
+        "paper": "#FBF6EE", "ink": "#2B2118", "accent": "#9C6B30",
+        "cap": "HANDCRAFTED · 手作滋味", "font": "serif", "layout": "classic", "premium": True,
+    },
+    "minimal": {
+        "label": "极简 Minimal", "shop": "现代轻食",
+        "paper": "#F4F4F1", "ink": "#141414", "accent": "#C8A45D",
+        "cap": "CLEAN · EVERYDAY", "font": "sans", "layout": "classic", "premium": True,
+    },
+    "bar": {
+        "label": "酒牌 Bar & Bites", "shop": "酒吧小食",
+        "paper": "#101820", "ink": "#E8E2D4", "accent": "#8FB8A8",
+        "cap": "DRINKS & SMALL PLATES", "font": "sans", "layout": "seafood", "premium": True,
+    },
+}
+
+# Legacy template ids saved by older builds map onto the nearest current free template.
+LEGACY_STYLE = {"night": "snack"}
 
 FREE_STYLES = {k for k, v in STYLES.items() if not v.get("premium")}
 
 
+def clean_tag(tag: Optional[str]) -> str:
+    t = (tag or "").strip().lower()
+    return t if t in DISH_TAGS else ""
+
+
 def free_style(s: Optional[str], fallback: str = "cha") -> str:
-    """Premium templates are preview-only and must never be persisted to a free menu."""
+    """Resolve a saved style id; premium/legacy ids fall back to a free template."""
+    s = LEGACY_STYLE.get(s, s)
     return s if s in FREE_STYLES else fallback
 
 
@@ -162,6 +231,12 @@ body{margin:0;background:#E7E1D3;font-family:"Helvetica Neue",Arial,"PingFang SC
 .body{padding:20px 18px 6px}
 .top{display:flex;gap:16px;align-items:flex-start}
 .photo{width:150px;height:150px;flex:0 0 150px;background:#ddd center/cover no-repeat;border:1px solid rgba(0,0,0,.15);border-radius:6px}
+.photo.ph{background:rgba(0,0,0,.04);display:flex;align-items:center;justify-content:center;padding:10px}
+.tbadge{display:inline-block;font-size:10.5px;letter-spacing:.04em;border-radius:4px;padding:2px 7px;margin-right:6px;white-space:nowrap}
+.t-signature{background:var(--accent);color:var(--paper);font-weight:700}
+.t-recommended{border:1px solid var(--accent);color:var(--accent)}
+.t-specialty{border:1px dashed var(--accent);color:var(--accent)}
+.t-limited{border:1px dashed var(--ink);color:var(--ink);opacity:.85}
 .nm{font-size:26px;font-weight:700;margin:0;line-height:1.2}
 .en{font-size:14px;opacity:.8;margin:5px 0 0}
 .jp{font-size:12px;opacity:.6;margin:4px 0 0;font-style:italic}
@@ -189,19 +264,22 @@ def dish_card(menu_id: int, dish_id: int, request: Request):
         raise HTTPException(404, "Dish not found.")
     style = STYLES.get(menu["style"], STYLES["cha"])
     photo = dish["photo_url"] or ""
-    photo_block = f'<div class="photo" style="background-image:url({esc(photo)})"></div>' if photo else '<div class="photo"></div>'
+    card_css = (ID_CARD_CSS.replace("%(paper)s", style["paper"]).replace("%(ink)s", style["ink"])
+                .replace("%(accent)s", style["accent"]))
+    photo_block = thumb_block(dish, style["accent"], size_cls="photo")
+    badge = tag_badge(dish["tag"] or "")
     db.log_event(None, menu_id, "dish_card_view", dish["name_zh"])
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(dish['name_zh'])} — {esc(dish['name_en'])}</title>
-<style>{ID_CARD_CSS % style}</style></head><body>
+<style>{card_css}</style></head><body>
 <div class="card">
   <div class="hdr"><span>菜 品 身 份 證</span><b>DISH ID</b></div>
   <div class="body">
     <div class="top">
       {photo_block}
       <div>
-        <h1 class="nm">{esc(dish['name_zh'])}</h1>
+        <h1 class="nm">{badge}{esc(dish['name_zh'])}</h1>
         <p class="en">{esc(dish['name_en'])}</p>
         <p class="jp">{esc(menu['shop_name'] or menu['title'])}</p>
         <div class="code">NO. TT-{menu_id:03d}-{dish_id:03d}</div>
@@ -331,7 +409,7 @@ def me(user=Depends(require_user)):
 
 # ---------------------------------------------------------------- menus
 class MenuIn(BaseModel):
-    title: str
+    title: Optional[str] = ""
     shop_name: Optional[str] = ""
     address: Optional[str] = ""
     phone: Optional[str] = ""
@@ -348,6 +426,7 @@ class DishIn(BaseModel):
     origin: Optional[str] = ""
     allergens: Optional[str] = ""
     spicy: Optional[bool] = False
+    tag: Optional[str] = ""
     source: Optional[str] = "owner"
 
 
@@ -369,7 +448,7 @@ def create_menu(payload: MenuIn, user=Depends(require_user)):
     cur = con.execute(
         """INSERT INTO menus (user_id, title, shop_name, address, phone, style, created_at, updated_at)
            VALUES (?,?,?,?,?,?,?,?)""",
-        (user["id"], payload.title.strip(), payload.shop_name, payload.address, payload.phone,
+        (user["id"], (payload.title or "Untitled").strip(), payload.shop_name, payload.address, payload.phone,
          free_style(payload.style), db.now(), db.now()),
     )
     menu_id = cur.lastrowid
@@ -388,7 +467,10 @@ def update_menu(menu_id: int, payload: MenuIn, user=Depends(require_user)):
         raise HTTPException(404, "Menu not found.")
     con.execute(
         """UPDATE menus SET title=?, shop_name=?, address=?, phone=?, style=?, updated_at=? WHERE id=?""",
-        (payload.title.strip(), payload.shop_name, payload.address, payload.phone,
+        ((payload.title.strip() or row["title"]),
+         payload.shop_name if payload.shop_name is not None else row["shop_name"],
+         payload.address if payload.address is not None else row["address"],
+         payload.phone if payload.phone is not None else row["phone"],
          free_style(payload.style, row["style"]), db.now(), menu_id),
     )
     con.commit()
@@ -458,11 +540,11 @@ def add_dish(menu_id: int, payload: DishIn, user=Depends(require_user)):
     con = db.connect()
     pos = con.execute("SELECT COALESCE(MAX(position),0)+1 FROM dishes WHERE menu_id=?", (menu_id,)).fetchone()[0]
     cur = con.execute(
-        """INSERT INTO dishes (menu_id, name_zh, name_en, price, photo_url, what, eat, origin, allergens, spicy, source, position)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+        """INSERT INTO dishes (menu_id, name_zh, name_en, price, photo_url, what, eat, origin, allergens, spicy, tag, source, position)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (menu_id, payload.name_zh.strip(), payload.name_en, payload.price, payload.photo_url, payload.what,
          payload.eat, payload.origin, payload.allergens, 1 if payload.spicy else 0,
-         payload.source or "owner", pos),
+         clean_tag(payload.tag), payload.source or "owner", pos),
     )
     con.commit()
     con.close()
@@ -482,11 +564,11 @@ def update_dish(dish_id: int, payload: DishIn, user=Depends(require_user)):
         con.close()
         raise HTTPException(404, "Dish not found.")
     con.execute(
-        """UPDATE dishes SET name_zh=?, name_en=?, price=?, photo_url=?, what=?, eat=?, origin=?, allergens=?, spicy=?, source=?
+        """UPDATE dishes SET name_zh=?, name_en=?, price=?, photo_url=?, what=?, eat=?, origin=?, allergens=?, spicy=?, tag=?, source=?
            WHERE id=?""",
         (payload.name_zh.strip(), payload.name_en, payload.price, payload.photo_url, payload.what,
          payload.eat, payload.origin, payload.allergens, 1 if payload.spicy else 0,
-         payload.source or row["source"], dish_id),
+         clean_tag(payload.tag), payload.source or row["source"], dish_id),
     )
     con.execute("UPDATE menus SET updated_at=? WHERE id=?", (db.now(), row["mid"]))
     con.commit()
@@ -591,8 +673,11 @@ def llm_status():
 GUEST_CSS = """
 :root{--paper:%(paper)s;--ink:%(ink)s;--accent:%(accent)s}
 *{box-sizing:border-box}
-body{margin:0;background:#EFEAE0;font-family:"Helvetica Neue",Arial,"PingFang SC",sans-serif;color:#1b1b1b}
+body{margin:0;background:#EFEAE0;font-family:"Helvetica Neue",Arial,"PingFang SC",sans-serif;color:var(--ink)}
 .sheet{max-width:760px;margin:0 auto;background:var(--paper);color:var(--ink);padding:34px 28px 40px;min-height:100vh}
+.sheet.font-serif{font-family:"Songti SC","Times New Roman",serif}
+.sheet.font-round{font-family:"PingFang SC","Hiragino Sans GB",sans-serif}
+.sheet.font-hand{font-family:"Kaiti SC","STKaiti",serif}
 .shop{font-size:26px;letter-spacing:.5px;font-weight:700;margin:0}
 .meta{opacity:.72;font-size:13px;margin:6px 0 0;line-height:1.6}
 .rule{height:2px;background:var(--accent);margin:18px 0 8px;opacity:.85}
@@ -601,19 +686,39 @@ body{margin:0;background:#EFEAE0;font-family:"Helvetica Neue",Arial,"PingFang SC
 .chip{border:1px solid var(--accent);color:var(--accent);background:transparent;border-radius:999px;
 padding:6px 12px;font-size:12.5px;cursor:pointer}
 .chip.on{background:var(--accent);color:var(--paper)}
-.dish{padding:16px 0 14px;border-bottom:1px solid rgba(0,0,0,.12);cursor:pointer}
+.section-title{font-size:13px;letter-spacing:.16em;color:var(--accent);font-weight:700;margin:22px 0 6px;
+display:flex;align-items:center;gap:10px}
+.section-title::after{content:"";flex:1;height:1px;background:var(--accent);opacity:.4}
+.dish{padding:16px 0 14px;border-bottom:1px solid color-mix(in srgb, var(--ink) 16%, transparent);cursor:pointer}
+.dish.featured{border-left:3px solid var(--accent);padding-left:12px;margin-left:-12px}
 .dishlink{display:flex;gap:12px;align-items:flex-start;text-decoration:none;color:inherit}
-.thumb{width:66px;height:66px;flex:0 0 66px;border-radius:6px;background:#ddd center/cover no-repeat;border:1px solid rgba(0,0,0,.12)}
+.thumb{width:66px;height:66px;flex:0 0 66px;border-radius:6px;background:#ddd center/cover no-repeat;border:1px solid color-mix(in srgb, var(--ink) 14%, transparent)}
+.thumb.ph{background:color-mix(in srgb, var(--accent) 7%, transparent);display:flex;align-items:center;justify-content:center;padding:6px}
 .more{font-size:11px;opacity:.55;margin:8px 0 0}
 .row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .cn{font-size:19px;font-weight:700}
 .en{font-size:13.5px;opacity:.78;margin-top:2px}
-.price{font-size:15px;font-weight:700;white-space:nowrap}
+.price{font-size:15px;font-weight:700;white-space:nowrap;color:var(--accent)}
 .detail{font-size:13.5px;line-height:1.75;margin-top:10px}
 .detail b{font-weight:700;opacity:.9}
-.tag{display:inline-block;font-size:11.5px;border:1px solid rgba(0,0,0,.22);border-radius:4px;padding:1px 6px;margin-right:6px}
+.tag{display:inline-block;font-size:11.5px;border:1px solid color-mix(in srgb, var(--ink) 22%, transparent);border-radius:4px;padding:1px 6px;margin-right:6px}
 .alg{color:var(--accent);font-weight:700}
+.tbadge{display:inline-block;font-size:10.5px;letter-spacing:.04em;border-radius:4px;padding:2px 7px;margin-right:6px;white-space:nowrap}
+.t-signature{background:var(--accent);color:var(--paper);font-weight:700}
+.t-recommended{border:1px solid var(--accent);color:var(--accent)}
+.t-specialty{border:1px dashed var(--accent);color:var(--accent)}
+.t-limited{border:1px dashed var(--ink);color:var(--ink);opacity:.85}
 .foot{margin-top:26px;font-size:11.5px;opacity:.55}
+.layout-cards .dishlist{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.layout-cards .dish{border:1px solid color-mix(in srgb, var(--ink) 14%, transparent);border-radius:10px;padding:14px}
+.layout-grid .dishlist{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.layout-grid .dish{border:1px solid color-mix(in srgb, var(--ink) 14%, transparent);border-radius:10px;padding:14px}
+@media (max-width:560px){.layout-cards .dishlist,.layout-grid .dishlist{grid-template-columns:1fr}
+.sheet{padding:24px 18px}
+.thumb{width:54px;height:54px;flex-basis:54px}
+.row{gap:8px}
+.price{font-size:13.5px}
+.cn{font-size:17px}}
 """
 
 GUEST_JS = """
@@ -625,6 +730,7 @@ document.querySelectorAll('.chip').forEach(c=>c.addEventListener('click',()=>{
     let show=true;
     if(kind==='nospicy') show=d.dataset.spicy!=='1';
     if(kind==='noallerg') show=d.dataset.allerg!=='1';
+    if(kind && kind.startsWith('tag:')) show=d.dataset.tag===kind.slice(4);
     d.style.display=show?'':'none';
   });
 }));
@@ -637,6 +743,42 @@ document.querySelectorAll('.dish').forEach(d=>d.addEventListener('click',()=>{
 
 def esc(s):
     return html.escape(s or "")
+
+
+def tag_badge(tag: str) -> str:
+    zh, en = DISH_TAGS.get(tag, ("", ""))
+    if not zh:
+        return ""
+    return f'<span class="tbadge t-{esc(tag)}">{esc(zh)} · {esc(en)}</span>'
+
+
+def _g(d: dict, key: str) -> str:
+    try:
+        return d[key] or ""
+    except (KeyError, IndexError):
+        return ""
+
+
+def placeholder_svg(dish: dict, accent: str) -> str:
+    """Neutral line-drawn placeholder when the shop has not uploaded a dish photo."""
+    letter = esc((_g(dish, "name_zh") or "?")[0])
+    return (
+        '<svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">'
+        f'<circle cx="32" cy="32" r="27" fill="none" stroke="{accent}" stroke-width="2" opacity=".5"/>'
+        f'<circle cx="32" cy="32" r="18" fill="none" stroke="{accent}" stroke-width="1.5" opacity=".35"/>'
+        f'<text x="32" y="38" text-anchor="middle" font-size="20" fill="{accent}" '
+        f'font-family="PingFang SC, sans-serif" opacity=".8">{letter}</text></svg>'
+    )
+
+
+def thumb_block(dish: dict, accent: str, size_cls: str = "thumb") -> str:
+    photo = _g(dish, "photo_url")
+    if photo:
+        return f'<div class="{size_cls}" style="background-image:url({esc(photo)})"></div>'
+    return f'<div class="{size_cls} ph">{placeholder_svg(dish, accent)}</div>'
+
+
+TAG_RANK = {"signature": 0, "recommended": 1, "specialty": 2, "limited": 3, "": 4}
 
 
 SCAN_HTML = """<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -724,20 +866,23 @@ def guest_page(menu_id: int, request: Request):
     if not menu:
         raise HTTPException(404, "Menu not found.")
     style = STYLES.get(menu["style"], STYLES["cha"])
-    css = GUEST_CSS % style
-    parts = []
-    for d in dishes:
+    css = (GUEST_CSS.replace("%(paper)s", style["paper"]).replace("%(ink)s", style["ink"])
+           .replace("%(accent)s", style["accent"]))
+    accent = style["accent"]
+
+    def card(d: dict, featured: bool) -> str:
         alerg = (d["allergens"] or "").lower()
-        has_major = any(k in alerg for k in ("peanut", "prawn", "shrimp", "sesame", "fish", "shellfish", "dairy", "egg"))
-        thumb = f'<div class="thumb" style="background-image:url({esc(d["photo_url"])})"></div>' if (d["photo_url"] or "") else ""
-        parts.append(f"""
-        <div class="dish" data-spicy="{d['spicy']}" data-allerg="{1 if has_major else 0}" data-name="{esc(d['name_zh'])}">
+        has_major = any(k in alerg for k in ("peanut", "prawn", "shrimp", "sesame", "fish", "shellfish", "dairy", "egg", "nuts"))
+        thumb = thumb_block(d, accent)
+        badge = tag_badge(d["tag"] or "")
+        return f"""
+        <div class="dish{' featured' if featured else ''}" data-spicy="{d['spicy']}" data-allerg="{1 if has_major else 0}" data-tag="{esc(d['tag'] or '')}" data-name="{esc(d['name_zh'])}">
           <div class="dishlink">
             {thumb}
             <div style="flex:1">
               <div class="row">
                 <div>
-                  <div class="cn">{esc(d['name_zh'])}</div>
+                  <div class="cn">{badge}{esc(d['name_zh'])}</div>
                   <div class="en">{esc(d['name_en'])}</div>
                 </div>
                 <div class="price">{'' if d['price'] is None else 'HK$%s' % (('%g' % d['price']))}</div>
@@ -752,23 +897,42 @@ def guest_page(menu_id: int, request: Request):
             </div>
           </div>
           <p class="more"><a href="/d/{menu_id}/{d['id']}" style="color:inherit">Dish ID card · 菜品身份证 →</a></p>
-        </div>""")
+        </div>"""
+
+    ordered = sorted(dishes, key=lambda d: (TAG_RANK.get(d["tag"] or "", 4), d["position"] or 0, d["id"]))
+    featured = [d for d in ordered if d["tag"] in ("signature", "recommended")]
+    rest = [d for d in ordered if d not in featured]
+
+    chips = ['<button class="chip" data-f="all">All dishes</button>']
+    present_tags = [t for t in ("signature", "recommended", "specialty", "limited") if any(d["tag"] == t for d in dishes)]
+    for t in present_tags:
+        zh, en = DISH_TAGS[t]
+        chips.append(f'<button class="chip" data-f="tag:{t}">{esc(zh)} · {esc(en)}</button>')
+    chips += ['<button class="chip" data-f="nospicy">Not spicy</button>',
+              '<button class="chip" data-f="noallerg">No major allergens</button>']
+
+    featured_html = ""
+    if featured:
+        featured_html = ('<div class="section-title">招牌推荐 · SIGNATURE &amp; RECOMMENDED</div><div class="dishlist">'
+                         + "".join(card(d, True) for d in featured) + "</div>")
+    rest_html = ("<div class='dishlist'>" + "".join(card(d, False) for d in rest) + "</div>") if rest else ""
+
     db.log_event(None, menu_id, "guest_view")
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(menu['shop_name'] or menu['title'])} — Taste &amp; Tale</title>
 <style>{css}</style></head><body>
-<div class="sheet">
+<div class="sheet font-{esc(style['font'])} layout-{esc(style['layout'])}">
   <h1 class="shop">{esc(menu['shop_name'] or menu['title'])}</h1>
-  <p class="meta">{esc(menu['address'])}<br>{esc(menu['phone'])}</p>
+  <p class="meta">{esc(style['shop'])}<br>{esc(menu['address'])}<br>{esc(menu['phone'])}</p>
   <div class="rule"></div>
-  <p class="hint">Tap a dish to read what it is, how to eat it, and where the name comes from. You can also <a href="/scan/{menu_id}" style="color:inherit;text-decoration:underline">scan a dish photo</a>.</p>
+  <p class="hint">{esc(style['cap'])} · Tap a dish to read what it is, how to eat it, and where the name comes from. You can also <a href="/scan/{menu_id}" style="color:inherit;text-decoration:underline">scan a dish photo</a>.</p>
   <div class="filters">
-    <button class="chip" data-f="all">All dishes</button>
-    <button class="chip" data-f="nospicy">Not spicy</button>
-    <button class="chip" data-f="noallerg">No major allergens</button>
+    {''.join(chips)}
   </div>
-  {''.join(parts) or '<p>This menu has no dishes yet.</p>'}
+  {featured_html}
+  {''.join(('<div class="section-title">全部菜品 · ALL DISHES</div>' if featured else ''))}
+  {rest_html or '<p>This menu has no dishes yet.</p>'}
   <p class="foot">Built with Taste &amp; Tale</p>
 </div>
 <script>const MENU_ID={menu_id};{GUEST_JS}</script>

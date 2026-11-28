@@ -90,6 +90,12 @@ a{color:var(--brick)}
 .sheet .d-en{font-size:11px;opacity:.8;margin-top:1px}
 .sheet .d-p{font-size:12px;text-align:right;white-space:nowrap;font-weight:700;padding-left:8px}
 .sheet .rowqr{width:26px;height:26px;display:block;margin-top:4px;background:#fff;padding:1px;border:1px solid rgba(0,0,0,.15)}
+.pv-ph{width:46px;height:46px;border-radius:5px;background:#ddd center/cover no-repeat;border:1px solid rgba(0,0,0,.12);margin-bottom:5px}
+.pv-ph.ph{background:color-mix(in srgb,var(--p-accent) 8%,transparent);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;color:var(--p-accent)}
+.pv-tag{display:inline-block;font-size:10px;border-radius:3px;padding:1px 6px;margin-right:5px}
+.t-signature{background:var(--p-accent);color:var(--p-paper);font-weight:700}
+.t-recommended,.t-specialty,.t-limited{border:1px solid var(--p-accent);color:var(--p-accent)}
+.pv-sec{font-size:10.5px;letter-spacing:.14em;color:var(--p-accent);font-weight:700;padding-top:12px !important;border-bottom:none !important}
 .dish-photo{width:46px;height:46px;border-radius:5px;background:#eee center/cover no-repeat;border:1px solid var(--line);flex:0 0 46px}
 .dish-idline{display:flex;gap:10px;align-items:center;margin-bottom:8px}
 .sheet .tagline{font-size:10px;opacity:.7;margin-top:24px;text-align:center}
@@ -199,13 +205,26 @@ a{color:var(--brick)}
 
 <script>
 const STYLES = {
-  cha:{label:"茶记  Cha Chaan Teng",paper:"#FFFDF6",ink:"#1B1B1B",accent:"#B3261E",cap:"TEA · NOODLES · ROAST"},
-  night:{label:"夜档  Night Stall",paper:"#171512",ink:"#F4E9D6",accent:"#E0A32E",cap:"OPEN TILL LATE · 夜宵"},
-  heritage:{label:"老字号  Heritage",paper:"#F3EBDC",ink:"#2A1E16",accent:"#7C2B1E",cap:"SINCE 1962 · 傳 家"},
-  bar:{label:"酒牌  Bar Menu",paper:"#101820",ink:"#E8E2D4",accent:"#8FB8A8",cap:"DRINKS & SMALL PLATES"},
-  artisan:{label:"精品  Artisan",paper:"#FBF6EE",ink:"#2B2118",accent:"#9C6B30",cap:"HANDCRAFTED · 手作滋味",premium:true},
-  minimal:{label:"极简  Minimal",paper:"#F4F4F1",ink:"#141414",accent:"#C8A45D",cap:"CLEAN · EVERYDAY",premium:true},
+  cha:{label:"茶记 Cha Chaan Teng",shop:"茶餐厅 / 冰室",paper:"#FFFDF6",ink:"#1B1B1B",accent:"#B3261E",cap:"TEA · NOODLES · ROAST",font:"sans",layout:"ticket"},
+  roast:{label:"烧腊档 Roast Meat",shop:"烧腊店",paper:"#F7EFE2",ink:"#2A1612",accent:"#8C2B1A",cap:"SIU MEI · RICE · NOODLES",font:"bold",layout:"ticket"},
+  noodle:{label:"面家 Noodle House",shop:"粉面店",paper:"#F2F1EC",ink:"#1E211D",accent:"#9A7B2E",cap:"NOODLES · CONGEE · SOUP",font:"hand",layout:"bowl"},
+  breakfast:{label:"晨光早餐 Breakfast",shop:"早餐 / 粥品店",paper:"#FDF6EA",ink:"#3A2A1C",accent:"#D08A3E",cap:"MORNING · CONGEE · TOAST",font:"round",layout:"morning"},
+  dimsum:{label:"茶楼 Dim Sum",shop:"点心茶楼",paper:"#F1ECDD",ink:"#24301F",accent:"#5C7A4A",cap:"DIM SUM · TEA · YUM CHA",font:"serif",layout:"grid"},
+  snack:{label:"小食街 Snack Stall",shop:"街头小食 / 夜宵",paper:"#171512",ink:"#F4E9D6",accent:"#E0A32E",cap:"OPEN TILL LATE · STREET FOOD",font:"bold",layout:"cards"},
+  seafood:{label:"海排 Seafood Dai Pai Dong",shop:"海鲜排档",paper:"#122027",ink:"#E9EFEA",accent:"#6FA89A",cap:"SEAFOOD · DAI PAI DONG",font:"bold",layout:"seafood"},
+  heritage:{label:"老字号 Heritage",shop:"家常小菜",paper:"#F3EBDC",ink:"#2A1E16",accent:"#7C2B1E",cap:"SINCE 1962 · 傳 家",font:"serif",layout:"classic"},
+  artisan:{label:"精品 Artisan",shop:"手作小店",paper:"#FBF6EE",ink:"#2B2118",accent:"#9C6B30",cap:"HANDCRAFTED · 手作滋味",font:"serif",layout:"classic",premium:true},
+  minimal:{label:"极简 Minimal",shop:"现代轻食",paper:"#F4F4F1",ink:"#141414",accent:"#C8A45D",cap:"CLEAN · EVERYDAY",font:"sans",layout:"classic",premium:true},
+  bar:{label:"酒牌 Bar & Bites",shop:"酒吧小食",paper:"#101820",ink:"#E8E2D4",accent:"#8FB8A8",cap:"DRINKS & SMALL PLATES",font:"sans",layout:"seafood",premium:true},
 };
+const DISH_TAGS = {
+  signature:["招牌","Signature"],
+  recommended:["推荐","Chef's Recommendation"],
+  specialty:["特色","Specialty"],
+  limited:["限定","Limited"],
+};
+const LEGACY_STYLE = {night:"snack"};
+const resolveStyle = k => STYLES[LEGACY_STYLE[k]||k] ? (LEGACY_STYLE[k]||k) : "cha";
 let state = {menus:[], menu:null, mode:"login", publicBase:"", showDishQR:false, previewStyle:null};
 const $ = s => document.querySelector(s);
 const el = (t,c,h)=>{const n=document.createElement(t); if(c)n.className=c; if(h!==undefined)n.innerHTML=h; return n;};
@@ -261,7 +280,7 @@ function renderMenuList(){
   const box=$("#menuList"); box.innerHTML="";
   state.menus.forEach(m=>{
     const n=el("div","menu-item"+(state.menu&&state.menu.id===m.id?" on":""),
-      `<div class="t">${escapeHtml(m.title)}</div><div class="s">${m.dish_count} 道菜 · ${STYLES[m.style]?STYLES[m.style].label.split(" ")[0]:m.style}</div>`);
+      `<div class="t">${escapeHtml(m.title)}</div><div class="s">${m.dish_count} 道菜 · ${STYLES[resolveStyle(m.style)].label.split(" ")[0]}</div>`);
     n.onclick=()=>openMenu(m.id); box.appendChild(n);
   });
 }
@@ -296,7 +315,7 @@ function renderStyles(){
   Object.entries(STYLES).forEach(([k,v])=>{
     const active = state.previewStyle ? state.previewStyle===k : state.menu.style===k;
     const card=el("button","style-card"+(active?" on":"")+(v.premium?" locked":""),
-      `<div class="sw" style="background:linear-gradient(90deg,${v.paper} 60%,${v.accent} 60%)"></div>${v.label}`+
+      `<div class="sw" style="background:linear-gradient(90deg,${v.paper} 60%,${v.accent} 60%)"></div><div>${v.label}</div><div style="opacity:.65">${v.shop||""}</div>`+
       (v.premium?'<div class="lock">Premium · 联系报价</div>':''));
     card.onclick=async()=>{
       if(v.premium){ state.previewStyle=k; renderStyles(); renderSheet(); return; }
@@ -322,9 +341,10 @@ function renderDishes(){
     const badge = d.source==="corpus" ? '<span class="badge corpus">菜品库</span>' :
                   d.source==="llm" ? '<span class="badge llm">AI 草稿 · 待定稿</span>' :
                   '<span class="badge">店主自填</span>';
+    const tagBadge = DISH_TAGS[d.tag] ? `<span class="badge corpus">${DISH_TAGS[d.tag][0]}</span>` : "";
     card.innerHTML=`
       <div class="dish-head"><span class="name">${escapeHtml(d.name_zh||"未命名")}</span>
-        <span style="display:flex;gap:6px">${badge}
+        <span style="display:flex;gap:6px">${badge}${tagBadge}
         <button class="btn small ghost" data-act="photo">照片</button>
         <button class="btn small ghost" data-act="draft">AI 草稿</button>
         <button class="btn small danger" data-act="del">删除</button></span></div>
@@ -345,8 +365,19 @@ function renderDishes(){
         <div><label>过敏原 Allergens</label><input data-f="allergens" value="${attr(d.allergens)}"></div>
         <div><label>辣 Spicy</label><select data-f="spicy"><option value="0">不辣</option><option value="1">辣</option></select></div>
       </div>
+      <div class="grid2 mini" style="margin-top:8px">
+        <div><label>推荐标签 Tag</label><select data-f="tag">
+          <option value="">无 None</option>
+          <option value="signature">招牌 Signature</option>
+          <option value="recommended">推荐 Chef's Recommendation</option>
+          <option value="specialty">特色 Specialty</option>
+          <option value="limited">限定 Limited</option>
+        </select></div>
+        <div></div>
+      </div>
       <div class="warn" style="display:${lint(d).length?"block":"none"}">${lint(d).map(x=>"· "+x).join("<br>")}</div>`;
     card.querySelector('[data-f="spicy"]').value = d.spicy?"1":"0";
+    card.querySelector('[data-f="tag"]').value = d.tag||"";
     card.querySelectorAll("[data-f]").forEach(inp=>{
       let timer;
       inp.addEventListener("input",()=>{ clearTimeout(timer); timer=setTimeout(()=>saveDish(d.id,card),600); });
@@ -366,7 +397,8 @@ function renderDishes(){
 function collect(card){
   const val=f=>{const n=card.querySelector(`[data-f="${f}"]`); return n?n.value:"";};
   return {name_zh:val("name_zh"),name_en:val("name_en"),price:val("price")===""?null:parseFloat(val("price")),
-    what:val("what"),eat:val("eat"),origin:val("origin"),allergens:val("allergens"),spicy:val("spicy")==="1",source:undefined};
+    what:val("what"),eat:val("eat"),origin:val("origin"),allergens:val("allergens"),spicy:val("spicy")==="1",
+    tag:val("tag"),source:undefined};
 }
 async function saveDish(id,card){
   const body=collect(card); const d=state.menu.dishes.find(x=>x.id===id);
@@ -436,13 +468,22 @@ async function addFromCorpus(c){
 /* ---------------- preview ---------------- */
 function renderSheet(){
   const m=state.menu; if(!m) return;
-  const eff = state.previewStyle && STYLES[state.previewStyle] ? state.previewStyle : m.style;
+  const eff = state.previewStyle && STYLES[state.previewStyle] ? state.previewStyle : resolveStyle(m.style);
   const st=STYLES[eff]||STYLES.cha;
   const premium = !!st.premium;
-  const rows=m.dishes.map(d=>`
-    <tr><td><div class="d-cn">${escapeHtml(d.name_zh)}</div><div class="d-en">${escapeHtml(d.name_en)}</div>
+  const rank={signature:0,recommended:1,specialty:2,limited:3,"":4};
+  const ordered=[...m.dishes].sort((a,b)=>(rank[a.tag]??4)-(rank[b.tag]??4));
+  const ph=d=>d.photo_url?`<div class="pv-ph" style="background-image:url(${d.photo_url})"></div>`
+    :`<div class="pv-ph ph">${escapeHtml((d.name_zh||"?")[0])}</div>`;
+  const badge=d=>DISH_TAGS[d.tag]?`<span class="pv-tag t-${escapeHtml(d.tag)}">${escapeHtml(DISH_TAGS[d.tag][0])}</span>`:"";
+  const row=d=>`
+    <tr><td>${ph(d)}<div class="d-cn">${badge(d)}${escapeHtml(d.name_zh)}</div><div class="d-en">${escapeHtml(d.name_en)}</div>
         ${state.showDishQR?`<img class="rowqr" src="/api/dishes/${d.id}/qr.png" alt="">`:""}</td>
-    <td class="d-p">${d.price==null?"":"$"+d.price}</td></tr>`).join("");
+    <td class="d-p">${d.price==null?"":"$"+d.price}</td></tr>`;
+  const featured=ordered.filter(d=>d.tag==="signature"||d.tag==="recommended");
+  const rest=ordered.filter(d=>!featured.includes(d));
+  const tableBody = (featured.length?`<tr><td colspan="2" class="pv-sec">招牌推荐 · SIGNATURE</td></tr>`+featured.map(row).join(""):"")
+    +(rest.length?`<tr><td colspan="2" class="pv-sec">全部菜品 · ALL DISHES</td></tr>`+rest.map(row).join(""):"");
   const sheet=$("#sheet");
   sheet.style.setProperty("--p-paper",st.paper); sheet.style.setProperty("--p-ink",st.ink); sheet.style.setProperty("--p-accent",st.accent);
   sheet.innerHTML=`
@@ -450,7 +491,7 @@ function renderSheet(){
     <h1>${escapeHtml(m.shop_name||m.title)}</h1>
     <p class="addr">${escapeHtml(m.address)}${m.phone?"<br>"+escapeHtml(m.phone):""}</p>
     <div class="hr"></div><p class="cap">${st.cap}</p>
-    <table>${rows||'<tr><td class="hint">先从菜品库加两道菜试试。</td></tr>'}</table>
+    <table>${tableBody||'<tr><td class="hint">先从菜品库加两道菜试试。</td></tr>'}</table>
     <p class="tagline">扫码看每道菜的来历 · SCAN FOR THE STORY</p>`;
 }
 function renderQR(){
