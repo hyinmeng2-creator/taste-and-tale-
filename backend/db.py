@@ -98,7 +98,7 @@ def init_db(force_corpus=False):
     con.executescript(SCHEMA)
     # migrate older databases
     cols = {r[1] for r in con.execute("PRAGMA table_info(dishes)")}
-    for extra in ("photo_path", "photo_hash", "tag"):
+    for extra in ("photo_path", "photo_hash", "tag", "price_label", "specs"):
         if extra not in cols:
             con.execute(f"ALTER TABLE dishes ADD COLUMN {extra} TEXT")
     count = con.execute("SELECT COUNT(*) FROM corpus").fetchone()[0]
@@ -173,3 +173,4 @@ def log_event(user_id, menu_id, kind, target=None, meta=None):
 
 def rows_to_dicts(rows):
     return [dict(r) for r in rows]
+#（注：内容由AI生成）

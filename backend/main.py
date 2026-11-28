@@ -332,10 +332,22 @@ def dish_card(menu_id: int, dish_id: int, request: Request):
 
 
 
+def _ensure_columns():
+    """Self-heal: make sure newer columns exist even if db.py on disk is an older copy."""
+    con = db.connect()
+    cols = {r[1] for r in con.execute("PRAGMA table_info(dishes)")}
+    for c in ("price_label", "specs"):
+        if c not in cols:
+            con.execute(f"ALTER TABLE dishes ADD COLUMN {c} TEXT")
+    con.commit()
+    con.close()
+
+
 @app.on_event("startup")
 def _startup():
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     db.init_db()
+    _ensure_columns()
 
 
 @app.get("/health")
